@@ -1,5 +1,6 @@
 # `metprob-sdk` — Official Python & Rust Clients for the MetProb Weather Probability API
 
+[![CI](https://github.com/Sunnyhp/metprob-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/Sunnyhp/metprob-sdk/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-38bdf8.svg)](openapi.yaml)
 [![API Docs](https://img.shields.io/badge/Docs-metprob.com%2Fdocs-6366f1.svg)](https://metprob.com/docs)

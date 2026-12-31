@@ -1,0 +1,23 @@
+name: SDK CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-sdk:
+    name: Python Skew-t & Client Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run unit tests
+        run: python -m unittest discover -s python/tests -v
+      - name: Run offline tail-risk example
+        env:
+          PYTHONPATH: python
+        run: python python/examples/tail_risk_monitor.py
