@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "metprob"
+version = "0.1.2"
+description = "Python SDK and Fernandez-Steel Skew-t utilities for the MetProb Weather Probability API"
+readme = "../README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Pei Huang", email = "founder@metprob.com" }]
+keywords = ["weather", "meteorology", "probabilistic-forecasting", "skew-t", "metar", "ecmwf"]
+
+[project.urls]
+Homepage = "https://metprob.com"
+Documentation = "https://metprob.com/docs"
+Repository = "https://github.com/Sunnyhp/metprob-sdk"

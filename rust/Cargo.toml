@@ -1,0 +1,13 @@
+[package]
+name = "metprob-sdk"
+version = "0.1.2"
+edition = "2021"
+license = "MIT"
+description = "Async Rust client for the MetProb Probabilistic Weather & Atmospheric Risk API"
+homepage = "https://metprob.com"
+documentation = "https://metprob.com/docs"
+repository = "https://github.com/Sunnyhp/metprob-sdk"
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1.0", features = ["derive"] }

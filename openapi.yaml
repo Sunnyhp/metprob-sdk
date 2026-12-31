@@ -1,0 +1,137 @@
+openapi: 3.1.0
+info:
+  title: MetProb Probabilistic Weather & Atmospheric Risk API
+  version: 1.0.0
+  description: >
+    Low-latency REST API delivering calibrated Skew-t probability densities and discrete
+    strike-bucket distributions across 45+ global ICAO and WMO meteorological stations.
+  contact:
+    name: MetProb Engineering
+    url: https://metprob.com
+    email: founder@metprob.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: https://api.metprob.com/v1
+    description: Global Production Edge (AWS eu-west-1 & ap-northeast-1)
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: APIKey
+  schemas:
+    SkewTDistribution:
+      type: object
+      required: [family, mu, sigma, gamma, nu]
+      properties:
+        family:
+          type: string
+          const: skew_t
+        mu:
+          type: number
+          description: Location parameter in native station units (Celsius or Fahrenheit)
+        sigma:
+          type: number
+          exclusiveMinimum: 0
+          description: Scale parameter (> 0)
+        gamma:
+          type: number
+          exclusiveMinimum: 0
+          description: Fernandez-Steel skewness parameter (1.0 = symmetric Student-t)
+        nu:
+          type: number
+          exclusiveMinimum: 2
+          description: Tail degrees of freedom (> 2)
+    ProbabilityBucket:
+      type: object
+      required: [label, lo, hi, probability]
+      properties:
+        label:
+          type: string
+        lo:
+          type: [number, "null"]
+        hi:
+          type: [number, "null"]
+        probability:
+          type: number
+          minimum: 0
+          maximum: 1
+    DailyExtremeResponse:
+      type: object
+      required:
+        - schema_version
+        - station
+        - target_local_date
+        - as_of_ms
+        - valid_until_ms
+        - provenance_sha256
+        - distribution
+        - buckets
+      properties:
+        schema_version:
+          type: integer
+          const: 1
+        station:
+          type: string
+          example: EGLL
+        target_local_date:
+          type: string
+          format: date
+          example: "2026-12-31"
+        as_of_ms:
+          type: integer
+        valid_until_ms:
+          type: integer
+        provenance_sha256:
+          type: string
+        distribution:
+          $ref: "#/components/schemas/SkewTDistribution"
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProbabilityBucket"
+paths:
+  /distributions/daily-max:
+    get:
+      summary: Get calibrated daily maximum temperature distribution
+      operationId: getDailyMaxDistribution
+      parameters:
+        - name: station
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Z0-9]{4}$"
+          description: 4-character ICAO airport station code (e.g. RJTT, EGLL, EIDW, VHHH, KJFK)
+        - name: lead_days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 3
+            default: 1
+        - name: step
+          in: query
+          required: false
+          schema:
+            type: number
+            default: 1.0
+      responses:
+        "200":
+          description: Calibrated Skew-t parameters and discrete strike-bucket probabilities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyExtremeResponse"
+  /stations:
+    get:
+      summary: List supported global ICAO and WMO meteorological stations
+      operationId: listStations
+      responses:
+        "200":
+          description: Station metadata catalog with timezones, coordinates, and active NWP ensembles
