@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "metprob"
-version = "0.1.2"
+version = "0.1.3"
 description = "Python SDK and Fernandez-Steel Skew-t utilities for the MetProb Weather Probability API"
 readme = "../README.md"
 requires-python = ">=3.10"

@@ -27,8 +27,8 @@ MetProb continuously ingests multi-model numerical weather prediction ensembles 
 | Path | Description |
 | :--- | :--- |
 | [`openapi.yaml`](openapi.yaml) | OpenAPI 3.1 specification for MetProb REST endpoints (`/v1/distributions/daily-max`, `/v1/stations`) |
-| [`python/`](python/) | Zero-dependency / `httpx`-ready Python 3.10+ SDK (`metprob`) with local Fernandez–Steel Skew-*t* PDF/CDF evaluators |
-| [`rust/`](rust/) | Strongly-typed async Rust SDK (`metprob-sdk`) built on `tokio`, `reqwest`, and `serde` |
+| [`python/`](python/) | Zero-dependency / `websockets`-ready Python 3.10+ SDK (`metprob` `v0.1.3`) with Skew-*t* PDF/CDF evaluators and WebSocket posterior stream decoder |
+| [`rust/`](rust/) | Strongly-typed async Rust SDK (`metprob-sdk` `v0.1.3`) with WebSocket `StreamEvent` provenance guards |
 
 ---
 
