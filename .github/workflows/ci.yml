@@ -8,7 +8,7 @@ on:
 
 jobs:
   python-sdk:
-    name: Python Skew-t & WebSocket Stream Tests
+    name: Python Skew-t, Degree-Day & CLI Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,13 +17,13 @@ jobs:
           python-version: "3.12"
       - name: Run Python unit tests
         run: python -m unittest discover -s python/tests -v
-      - name: Run offline tail-risk example
+      - name: Run CLI offline degree-day inspector
         env:
           PYTHONPATH: python
-        run: python python/examples/tail_risk_monitor.py
+        run: python -m metprob.cli --offline-demo --base-temp 18.0
 
   rust-sdk:
-    name: Rust Async Client & Provenance Tests
+    name: Rust Async Client & Quadrature Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

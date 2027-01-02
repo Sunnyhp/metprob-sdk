@@ -1,8 +1,37 @@
-//! Typed async Rust REST client and WebSocket posterior stream frames for MetProb (`https://api.metprob.com/v1`).
+//! Typed async Rust REST client, WebSocket posterior stream frames, and Fernandez-Steel
+//! Skew-t PDF/CDF & Degree-Day (HDD/CDD) quadrature for MetProb (`https://api.metprob.com/v1`).
 
 use reqwest::{header, Client};
 use serde::{Deserialize, Serialize};
+use std::f64::consts::PI;
 use std::time::Duration;
+
+/// Lanczos approximation for `ln(Gamma(z))` on `z > 0` (~15 digits of precision, zero external FFI).
+fn ln_gamma(z: f64) -> f64 {
+    const COEFFS: [f64; 9] = [
+        0.999_999_999_999_809_9,
+        676.520_368_121_885_1,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507_343_278_686_905,
+        -0.138_571_095_265_720_12,
+        9.984_369_578_019_572e-6,
+        1.505_632_735_149_311_6e-7,
+    ];
+    let zm1 = z - 1.0;
+    let mut x = COEFFS[0];
+    for (i, &c) in COEFFS.iter().enumerate().skip(1) {
+        x += c / (zm1 + i as f64);
+    }
+    let t = zm1 + 7.5;
+    0.5 * (2.0 * PI).ln() + (zm1 + 0.5) * t.ln() - t + x.ln()
+}
+
+fn student_t_pdf(z: f64, nu: f64) -> f64 {
+    let log_norm = ln_gamma(0.5 * (nu + 1.0)) - ln_gamma(0.5 * nu) - 0.5 * (nu * PI).ln();
+    (log_norm - 0.5 * (nu + 1.0) * (1.0 + (z * z) / nu).ln()).exp()
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SkewTParams {
@@ -27,6 +56,75 @@ impl SkewTParams {
             && self.sigma > 0.0
             && self.gamma > 0.0
             && self.nu > 2.0
+    }
+
+    /// Evaluate Fernandez-Steel Skew-t probability density `f(x | mu, sigma, gamma, nu)`.
+    pub fn pdf(&self, x: f64) -> f64 {
+        let z = (x - self.mu) / self.sigma;
+        let scale = 2.0 / (self.sigma * (self.gamma + 1.0 / self.gamma));
+        let sz = if z >= 0.0 { z / self.gamma } else { z * self.gamma };
+        scale * student_t_pdf(sz, self.nu)
+    }
+
+    /// Evaluate cumulative distribution `P(X <= x)` via composite Simpson quadrature.
+    pub fn cdf(&self, x: f64, steps: usize) -> f64 {
+        let lower = self.mu - 14.0 * self.sigma * (1.0_f64).max(1.0 / self.gamma);
+        let upper = self.mu + 14.0 * self.sigma * (1.0_f64).max(self.gamma);
+        if x <= lower {
+            return 0.0;
+        }
+        if x >= upper {
+            return 1.0;
+        }
+        let n = if steps % 2 == 0 { steps.max(2) } else { steps + 1 };
+        let h = (x - lower) / (n as f64);
+        let mut acc = self.pdf(lower) + self.pdf(x);
+        for i in 1..n {
+            let w = if i % 2 == 1 { 4.0 } else { 2.0 };
+            acc += w * self.pdf(lower + (i as f64) * h);
+        }
+        (acc * h / 3.0).clamp(0.0, 1.0)
+    }
+
+    /// Upper-tail exceedance probability `P(X >= threshold)`.
+    pub fn exceedance_prob(&self, threshold: f64) -> f64 {
+        1.0 - self.cdf(threshold, 800)
+    }
+
+    /// Expected Cooling Degree Days `E[max(0, X - base_temp)]`.
+    pub fn expected_cdd(&self, base_temp: f64) -> f64 {
+        let upper = self.mu + 14.0 * self.sigma * (1.0_f64).max(self.gamma);
+        if base_temp >= upper {
+            return 0.0;
+        }
+        let lower = base_temp.max(self.mu - 14.0 * self.sigma * (1.0_f64).max(1.0 / self.gamma));
+        let n = 800usize;
+        let h = (upper - lower) / (n as f64);
+        let f = |t: f64| (t - base_temp).max(0.0) * self.pdf(t);
+        let mut acc = f(lower) + f(upper);
+        for i in 1..n {
+            let w = if i % 2 == 1 { 4.0 } else { 2.0 };
+            acc += w * f(lower + (i as f64) * h);
+        }
+        (acc * h / 3.0).max(0.0)
+    }
+
+    /// Expected Heating Degree Days `E[max(0, base_temp - X)]`.
+    pub fn expected_hdd(&self, base_temp: f64) -> f64 {
+        let lower = self.mu - 14.0 * self.sigma * (1.0_f64).max(1.0 / self.gamma);
+        if base_temp <= lower {
+            return 0.0;
+        }
+        let upper = base_temp.min(self.mu + 14.0 * self.sigma * (1.0_f64).max(self.gamma));
+        let n = 800usize;
+        let h = (upper - lower) / (n as f64);
+        let f = |t: f64| (base_temp - t).max(0.0) * self.pdf(t);
+        let mut acc = f(lower) + f(upper);
+        for i in 1..n {
+            let w = if i % 2 == 1 { 4.0 } else { 2.0 };
+            acc += w * f(lower + (i as f64) * h);
+        }
+        (acc * h / 3.0).max(0.0)
     }
 }
 
@@ -134,7 +232,7 @@ impl MetProbClient {
         let http = Client::builder()
             .default_headers(headers)
             .timeout(Duration::from_secs(5))
-            .user_agent("metprob-rust/0.1.3")
+            .user_agent("metprob-rust/0.1.4")
             .build()?;
 
         Ok(Self {
@@ -197,5 +295,29 @@ mod tests {
         }"#;
         let ev: StreamEvent = serde_json::from_str(bad).expect("valid json");
         assert!(ev.validate_provenance().is_err());
+    }
+
+    #[test]
+    fn skew_t_quadrature_and_degree_day_convexity() {
+        let sym = SkewTParams {
+            family: "skew_t".to_string(),
+            mu: 18.0,
+            sigma: 1.35,
+            gamma: 1.0,
+            nu: 7.0,
+        };
+        assert!((sym.cdf(18.0, 800) - 0.5).abs() < 1e-3);
+
+        let skewed = SkewTParams {
+            family: "skew_t".to_string(),
+            mu: 18.0,
+            sigma: 1.35,
+            gamma: 1.18,
+            nu: 6.2,
+        };
+        let cdd = skewed.expected_cdd(18.0);
+        let hdd = skewed.expected_hdd(18.0);
+        assert!(cdd > 0.55);
+        assert!(cdd > hdd);
     }
 }

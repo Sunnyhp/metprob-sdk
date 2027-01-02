@@ -1,6 +1,6 @@
 [package]
 name = "metprob-sdk"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2021"
 license = "MIT"
 description = "Async Rust client and WebSocket stream protocol models for the MetProb Probabilistic Weather API"
